@@ -1,0 +1,144 @@
+timezone: America/New_York
+# Posts tab: last column should be caption_provider (openai | claude)—who drafted caption/openai_prompt.
+# media_mode is separate: openai = generated raster from openai_prompt; template = composited card.
+sheet_tab: Posts
+
+# Buffer drafts: list every network you want this tool to create automatically.
+# One channel per row (~3× fewer createPost calls, fewer 429s) if you duplicate or
+# re-queue the same idea onto other platforms manually in Buffer. Then set only that
+# channel here and match post_to_* under content_queue.
+buffer_push_services:
+  - instagram
+
+# Optional: run other networks later without editing yaml, e.g. after you duplicate in Buffer:
+#   python -m social_auto run --service facebook
+
+# Appended to every OpenAI image prompt (single image + each carousel slide) at render time.
+# Edit freely; omit this key to disable. Logo is still composited from brand_assets/ after generation.
+dalle_brand_suffix: |
+  Medi.Mori picture-book illustration: warm cream-to-soft-lavender palette, gentle purple accents,
+  rounded friendly shapes, diverse children and families, hopeful mood. Soft watercolor or colored-pencil
+  texture, high clarity, full-bleed composition. No text, letters, logos, watermarks, or UI in the image.
+
+# Image backend for media_mode=openai: openai (DALL·E), replicate (FLUX + refs), or gemini (Gemini image + refs).
+# Env: REPLICATE_API_TOKEN for replicate; GEMINI_API_KEY or GOOGLE_API_KEY for gemini (pip: google-genai).
+# Tweak replicate_input if the model returns a 422 (parameter names differ by model/version).
+image_generation:
+  provider: replicate
+  provider: gemini
+  # Used when provider is gemini (Google AI Studio / API key). E.g. gemini-2.5-flash-image, gemini-3-pro-image-preview.
+  # gemini_image_model: gemini-2.5-flash-image
+  replicate_model: black-forest-labs/flux-2-flex
+  replicate_input: 
+    aspect_ratio: "1:1"
+    output_format: "png"
+    output_quality: 90
+    guidance: 3.5
+    steps: 28
+  brand_reference_images:
+    - brand_assets/logo.png
+    - brand_assets/book_cover.png   # use paths that exist under your project
+
+# Used when a sheet row’s website_url column is empty (per-row value still wins).
+default_website_url: https://medi-mori.vercel.app/
+guardrails:
+  max_shift_hours: 2
+  min_lead_hours: 24
+  max_moves_per_week: 6
+run_times_hint:
+  - "07:00"
+  - "17:00"
+
+# Batch ideas: `python -m social_auto generate-queue` (honors every_n_days unless you pass --force).
+# OpenAI-only queue (no template rows). Use templates_count + template_pool only if you want template media_mode back.
+#
+# Each openai row gets a content theme (stored in the sheet "template_id" column as a slug, e.g. amara_teaches).
+# openai_theme_assets: theme-specific files attached to caption draft vision (OpenAI or Claude) for openai rows.
+# image_generation.brand_reference_images are prepended first, then theme paths (deduped, max 8)—same merge as Replicate input_images.
+# Template-only rows still receive brand_reference_images on the caption draft so copy matches logo/cover art.
+# book_promo (image/carousel): at least one path must be a book cover or A+ Content file (see book_promo_assets).
+# book_promo rows: default_website_url is written to sheet website_url (Buffer clickable link). Caption does not repeat the URL.
+#
+# Caption draft API for generate-queue: claude (default), openai override, or manus.
+# This drafts JSON caption/openai_prompt only; image generation still follows image_generation (replicate / openai / gemini).
+# Keys: ANTHROPIC_API_KEY for claude, MANUS_API_KEY for manus.
+content_queue:
+  book_promo_title: "Children Diseases: Sickle Cell"
+  caption_provider: claude
+  # Used when caption_provider is claude or when you pass --caption-provider claude (edit system to match your Claude Design direction).
+  claude_direction:
+    model: claude-sonnet-4-6
+    max_tokens: 2048
+    system: |
+      Claude direction (customize for your Claude Design workflow): Draft Medi.Mori social queue slots.
+      Obey the JSON schema and slot rules in the user message, plus the shared tone block appended below.
+      Output only one JSON object with keys "caption" and "openai_prompt". No markdown code fences, no extra text.
+  # Used when caption_provider is manus.
+  manus_direction:
+    agent_profile: manus-1.6
+    timeout_seconds: 180
+    system: |
+      Manus direction: Draft Medi.Mori social queue slots.
+      Obey the JSON schema and slot rules in the user message, plus the shared tone block appended below.
+      Output only one JSON object with keys "caption" and "openai_prompt". No markdown code fences, no extra text.
+  posts_per_run: 6
+  templates_count: 0
+  openai_count: 6
+  openai_shape_cycle:
+    - image
+    - carousel
+    - text
+  openai_theme_cycle:
+    - amara_teaches
+    - book_promo
+    - sickle_cell
+  openai_theme_assets:
+    amara_teaches:
+      - brand_assets/Amara.png
+      - brand_assets/Amara Running.png
+      - brand_assets/logo.png
+    book_promo:
+      - brand_assets/A+ Content.png
+      - brand_assets/A+ Content (1).png
+      - brand_assets/A+ Content (2).png
+      - brand_assets/book_cover.png
+      - brand_assets/Amara.png
+      - brand_assets/Amara Running.png
+      - brand_assets/logo.png
+      - brand_assets/book title.png
+    sickle_cell:
+      - brand_assets/logo.png
+      - brand_assets/Amara.png
+  chat_model: gpt-4o-mini
+  # New sheet rows: only checked networks get a Buffer draft from this app (see buffer_push_services).
+  post_to_instagram: true
+  post_to_facebook: false
+  post_to_pinterest: false
+  buffer_save_as_draft: true
+  every_n_days: 3
+  tone: |
+    Medi.Mori voice: social posts for families, centered on childhood illness and sickle cell disease,
+    in support of a children's book on that theme (story + empathy, not medical advice).
+
+    Three content lanes (rotate via openai_theme_cycle):
+    1) Amara teaches — Pick **one** childhood disease or chronic condition per post (rotate conditions over time).
+       Amara speaks in the caption and **states one accurate, kid-friendly fact** about that condition; she is
+       a warm explainer, not a doctor. No dosing, diagnoses for the reader, or treatment instructions.
+    2) Book promo (book_promo) — Name the book (**book_promo_title**). Image/carousel art must use **either**
+       the real book cover **or** real A+ interior refs (at least one); soft CTA; link attached, not in caption.
+    3) Sickle cell focus — dignity, identity, community, small wins; educational crumbs without dosing,
+       diagnosis, or miracle language.
+
+    Global rules:
+    - Warm, hopeful, child-centered; never scary, shamey, or graphic. Do not give diagnosis, dosing,
+      or treatment instructions; encourage families to talk with their care team when health choices come up.
+    - Normalize sickle cell and chronic illness with dignity: courage, routines, school and friendships,
+      siblings and caregivers, small wins, representation, and community—not pity or "inspiration porn."
+    - Plain, inclusive language; celebrate Black and Brown families and diverse experiences where it fits
+      the caption; avoid stereotypes and trauma voyeurism.
+    - Light rhythm is fine; avoid hashtag spam and hard sales clichés. Mention the book only when it
+      naturally fits (one soft nod is enough); never sound like a hard pitch.
+    - Carousels and "story" posts can teach one gentle idea at a time (hydration, rest, advocacy, feelings,
+      hospital bravery, teachers who get it) without lecturing.
+    - When reference images are attached, keep captions and image prompts visually consistent with that
+      character design, palette, and page layouts—without putting readable logos or type inside generated art.

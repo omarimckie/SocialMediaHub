@@ -1,0 +1,15 @@
+.env
+env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.log
+service_account*.json
+credentials*.json
+output/
+generated/
+optimizer_state.json
+buffer_channel_cache.json
+logs/
